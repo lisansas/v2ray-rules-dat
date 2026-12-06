@@ -284,6 +284,32 @@ jobs:
           go run ./ geosite -f ../community/geosite-lite.dat -o ../meta-rule/geo-lite/geosite
           go run ./ geoip -f ../geoip-lite.dat -o ../meta-rule/geo-lite/geoip
 
+      - name: Setup Node (cn overlay)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # 用合并后的 cn / cn-lite 覆盖转换器刚生成的 cn.*（其余类别不碰）
+      # 先在临时目录构建并校验，通过后才落进 meta-rule；失败则保留转换器版本，不影响其它类别发布
+      - name: Overlay cn / cn-lite (merged sources)
+        id: cn_overlay
+        continue-on-error: true
+        run: |
+          set -e
+          STAGE="$RUNNER_TEMP/cn-out"
+          node tools/rule-maintain/build.mjs --dest "$STAGE" --report "$RUNNER_TEMP/cn-report"
+          node tools/rule-maintain/verify.mjs --dest "$STAGE"
+          for tier_dir in geo geo-lite; do
+            mkdir -p "meta-rule/$tier_dir/geoip/classical"
+            cp "$STAGE/$tier_dir/geoip/cn.list" "$STAGE/$tier_dir/geoip/cn.mrs" "$STAGE/$tier_dir/geoip/cn.yaml" "meta-rule/$tier_dir/geoip/"
+            cp "$STAGE/$tier_dir/geoip/classical/cn.list" "meta-rule/$tier_dir/geoip/classical/"
+          done
+          cat "$RUNNER_TEMP/cn-report/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Warn if cn overlay skipped
+        if: steps.cn_overlay.outcome == 'failure'
+        run: echo "::warning::cn / cn-lite 合并失败，本次沿用转换器生成的 cn.*（未合并 DH-Geo / FaaS）"
+
       - name: Convert asn
         env:
           NO_SKIP: true
