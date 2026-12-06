@@ -289,6 +289,13 @@ jobs:
         with:
           node-version: 22
 
+      # 注意：这个 workflow 的根 checkout 是 MetaCubeX/meta-rules-dat，不是本仓库。
+      # 所以必须单独把本仓库拉到 self/，否则拿不到 tools/rule-maintain。
+      - name: Checkout this repo (cn overlay tools)
+        uses: actions/checkout@v4
+        with:
+          path: self
+
       # 用合并后的 cn / cn-lite 覆盖转换器刚生成的 cn.*（其余类别不碰）
       # 先在临时目录构建并校验，通过后才落进 meta-rule；失败则保留转换器版本，不影响其它类别发布
       - name: Overlay cn / cn-lite (merged sources)
@@ -297,8 +304,8 @@ jobs:
         run: |
           set -e
           STAGE="$RUNNER_TEMP/cn-out"
-          node tools/rule-maintain/build.mjs --dest "$STAGE" --report "$RUNNER_TEMP/cn-report"
-          node tools/rule-maintain/verify.mjs --dest "$STAGE"
+          node self/tools/rule-maintain/build.mjs --dest "$STAGE" --report "$RUNNER_TEMP/cn-report"
+          node self/tools/rule-maintain/verify.mjs --dest "$STAGE"
           for tier_dir in geo geo-lite; do
             mkdir -p "meta-rule/$tier_dir/geoip/classical"
             cp "$STAGE/$tier_dir/geoip/cn.list" "$STAGE/$tier_dir/geoip/cn.mrs" "$STAGE/$tier_dir/geoip/cn.yaml" "meta-rule/$tier_dir/geoip/"
@@ -308,7 +315,9 @@ jobs:
 
       - name: Warn if cn overlay skipped
         if: steps.cn_overlay.outcome == 'failure'
-        run: echo "::warning::cn / cn-lite 合并失败，本次沿用转换器生成的 cn.*（未合并 DH-Geo / FaaS）"
+        run: |
+          echo "::warning::cn / cn-lite 合并失败，本次沿用转换器生成的 cn.*（未合并 DH-Geo / FaaS）"
+          echo "> ⚠️ cn overlay 失败：本次 meta 分支上的 cn.* 仍是转换器版本，未合并 DH-Geo / FaaS。" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Convert asn
         env:
