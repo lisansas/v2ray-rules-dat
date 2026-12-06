@@ -39,6 +39,8 @@ geo/geoip/classical/cn.list
 - 改 `run.yml` **只新增 step**，不动既有 step 的顺序和发布逻辑；`Overlay cn / cn-lite` 必须保持在 geo / geo-lite 转换之后、`Convert asn` 之前。
 - cn overlay 必须**先构建到 `$RUNNER_TEMP` 再落进 `meta-rule`**，校验不过就不覆盖，且保持 `continue-on-error`：上游抖动不允许拖垮当天所有类别的发布。
 - 只覆盖 `cn.*` 这 8 个文件，`asn/`、`geosite/`、`jp`、`apple`、`google` 等一律不碰。
+- ⚠️ `run.yml` 的第一个 `Checkout` 拉的是 **MetaCubeX/meta-rules-dat**，不是本仓库；任何要用本仓库文件的步骤都必须先 `actions/checkout` 到 `self/`，再用 `self/...` 路径访问。
+- `continue-on-error: true` 会把失败显示成 success（靠 annotation 才看得见），所以 overlay 之后必须有可核验的结果（step summary / meta 分支字节数），不能只看绿勾。
 - 改 `tools/rule-maintain/` 后必须本地跑通 `node build.mjs --check` 与 `node verify.mjs`，并在 commit message 里写清产物变化（段数 / 覆盖地址数）。
 
 ## 5. 安全
